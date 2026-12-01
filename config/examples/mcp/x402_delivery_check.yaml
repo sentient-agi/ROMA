@@ -1,0 +1,40 @@
+# x402 delivery check (stdio MCP)
+# Calls vet402's free check API before paid x402 calls in agent workflows.
+#
+# Policy: only BLOCK should stop payment; check failures fail-open to ALLOW.
+# No API key. Network access to https://vet402.com required when the tool runs.
+
+agents:
+  executor:
+    llm:
+      model: openai/gpt-4o-mini
+      temperature: 0.1
+      max_tokens: 4000
+    prediction_strategy: react
+    toolkits:
+      - class_name: MCPToolkit
+        enabled: true
+        include_tools:
+          - check
+        toolkit_config:
+          server_name: x402_delivery_check
+          server_type: stdio
+          command: uv
+          args:
+            - run
+            - python
+            - config/examples/mcp/vet402_check/vet402_check_server.py
+          use_storage: false
+
+      - class_name: CalculatorToolkit
+        enabled: true
+
+runtime:
+  max_depth: 4
+  timeout: 180
+  enable_logging: true
+
+# Usage (from repo root, after `uv sync` or `pip install -e .`):
+#   uv run python -m roma_dspy.cli solve \
+#     "Use the check tool on this x402 URL, then say whether payment should proceed: https://example.com/api" \
+#     --config config/examples/mcp/x402_delivery_check.yaml
